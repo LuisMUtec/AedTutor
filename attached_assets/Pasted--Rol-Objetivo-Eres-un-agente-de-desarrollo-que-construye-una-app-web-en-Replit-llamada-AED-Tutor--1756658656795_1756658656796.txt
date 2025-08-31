@@ -1,0 +1,158 @@
+
+
+
+Rol/Objetivo
+Eres un agente de desarrollo que construye una app web en Replit llamada AED Tutor. La app guía a estudiantes de Algoritmos y Estructuras de Datos en 3 etapas: (1) diagnóstico y roadmap, (2) tutor socrático por problema, (3) acompañamiento a código con huecos (“fill‑in‑the‑blanks”). Entrega un proyecto ejecutable end‑to‑end en Replit.
+
+Stack recomendado (puedes ajustarlo si hay razones técnicas):
+
+Frontend: React + Vite + Tailwind.
+
+Backend: Java/Springboot.
+
+Persistencia: SQLite (via Prisma o better‑sqlite3) o JSON local si simplifica el MVP.
+
+Deploy: compatible con Replit Deployments (Static/HTTP). 
+
+Requisitos funcionales
+Etapa 1 — Diagnóstico + Roadmap
+
+Formulario de nivel con ~12–18 ítems breves (radio/checkbox) que cubran: big‑O, arrays/listas/colas/pilas, hash maps, trees/heaps/graphs, recursión/DP, técnicas (dos punteros, binary search, sweep line), sorting y complejidades.
+
+Clasificación automática en Básico / Intermedio / Avanzado (p. ej., umbrales 0–40/41–75/76–100).
+
+Generar “roadmap” visual tipo árbol/grafo con nodos colapsables (secciones: Fundamentos, Estructuras básicas, Complejidad, Árboles/Heaps, Grafos, Técnicas, DP, Práctica guiada). Cada nodo muestra: objetivo, recursos (tus propios textos/enlaces públicos), checklist y botón “Practicar con tutor”. La UI debe mostrar % de progreso y marcar nodos completados, similar a la experiencia de roadmap.sh (pero sin copiar contenido). 
+roadmap.sh
++1
+
+Guardar el resultado del diagnóstico y progreso en localStorage y en BD.
+
+Etapa 2 — Tutor socrático (sin código)
+
+Al elegir un tema/nodo, el usuario selecciona un problema de práctica (p. ej., “Two Sum”, “Validate BST”, etc.). No scrapes LeetCode ni muestres contenidos copiados; si se elige un problema conocido, usa solo el título y un enunciado redactado por nosotros o enlaza a la página pública. 
+leetcode.com
+
+El tutor guía con preguntas socráticas escalonadas (de comprensión → descomposición → elección de estructura/algoritmo → análisis de complejidad → diseño de casos borde). No proporciones código en esta etapa.
+
+Implementa un motor de diálogo con estados:
+
+understanding (refraseo del problema, entradas/salidas)
+
+strategy (qué DS/algoritmo y por qué)
+
+walkthrough (traza en ejemplo)
+
+complexity (tiempo/espacio)
+
+readiness_check (criterios para pasar a Etapa 3).
+Basado en literatura de tutores socráticos/ITS. 
+cdn.aaai.org
+gifttutoring.org
+
+Heurística de avance: pasar a Etapa 3 solo si el estudiante responde correctamente a un checklist corto (3–5 items) o alcanza una puntuación mínima.
+
+Etapa 3 — Código con huecos (scaffolding)
+
+Muestra plantilla de solución con huecos: comentarios‑guía y bloques /* TODO: ... */ para completar por pasos (p. ej., paso 1: estructura, paso 2: invariante, paso 3: retornar).
+
+Proporciona tests básicos en el cliente (p. ej., vitest o una función simple que valide ejemplos).
+
+Libera siguientes pistas solo si se pasa el test anterior.
+
+Al final, muestra resumen (complejidad, puntos de aprendizaje) y actualiza progreso del roadmap.
+
+Requisitos no funcionales
+
+UX clara, accesible, mobile‑first, rendimiento aceptable.
+
+Código modular y comentado; evita dependencias innecesarias.
+
+Persistencia mínima viable para guardar: nivel diagnosticado, roadmap completado, historial de sesiones del tutor y soluciones.
+
+Cumplimiento TOS: no scraping/crawling de LeetCode; usa títulos/enlaces públicos o tus propios enunciados. 
+leetcode.com
+
+Arquitectura y rutas
+
+Backend (Springboot)
+
+POST /api/diagnostic/score → calcula nivel y devuelve roadmap sugerido.
+
+GET /api/roadmap → devuelve estructura del roadmap (JSON).
+
+POST /api/tutor/next → dado el estado del diálogo y la respuesta del usuario, devuelve la siguiente pregunta socrática y actualiza estado (no código).
+
+POST /api/scaffold/start → genera pasos de la plantilla (sin filtrar por lenguaje: empieza con python).
+
+POST /api/scaffold/check → valida un paso (tests).
+
+POST /api/progress → guarda progreso.
+
+Frontend (React + Vite + Tailwind)
+
+/ → Landing + CTA “Evalúame”.
+
+/diagnostic → formulario y resultado.
+
+/roadmap → vista de grafo (nodos colapsables, % progreso).
+
+/tutor/:topic/:problem → chat socrático con pasos/estados.
+
+/code/:topic/:problem → editor con huecos + runner de tests.
+
+Componentes clave: RoadmapGraph, LevelBadge, SocraticChat, Hint, StepGate, CodeScaffold, ProgressRing.
+
+Datos semilla (seed)
+
+Genera un roadmap.json con ~30–40 nodos (Fundamentos, DS básicas, Árboles/Heaps, Grafos, Técnicas, DP). Cada nodo incluye: objetivo, prerequisitos, criterios de done, 2–3 recursos (texto breve o enlaces abiertos). Referencia de estructura/temas inspirada en DSA roadmap. 
+roadmap.sh
+
+Lógica del Tutor Socrático (detalles)
+
+Política: “No des respuestas ni código en Etapa 2”. Si el usuario pide el código, responde con explicación guiada y recuerda que el código llega en Etapa 3. (Este enfoque está alineado con prácticas de tutores socráticos/ITS). 
+cdn.aaai.org
+
+Plantilla de pregunta (elige según estado):
+
+understanding → “¿Cuál sería la salida si la entrada es X? ¿Qué restricciones importan más?”
+
+strategy → “¿Qué estructura de datos permitiría lograr O(log n)/O(1)? ¿Por qué no otra?”
+
+walkthrough → “Simula con el ejemplo Y: después de la iteración i, ¿qué contienen tus punteros/cola/stack?”
+
+complexity → “Si duplicas n, ¿cómo cambia tiempo/espacio?”
+
+readiness_check → 3–5 ítems tipo sí/no o respuesta corta.
+
+Criterios de avance: 80% de aciertos o todas las respuestas clave correctas (configurable).
+
+Código y ejecución
+
+Genera el proyecto con scripts:
+
+npm run dev (Vite)
+
+npm run server (Express)
+
+npm run start para un único proceso que sirva el frontend y exponga API (ideal para Replit preview).
+
+Incluye .replit y replit.nix adecuados para mostrar webview y correr el servidor.
+
+Provee README.md con instrucciones de Deploy en Replit (Static/HTTP). 
+docs.replit.com
+
+Criterios de aceptación (MVP)
+
+ Puedo completar el diagnóstico y ver un roadmap con progreso. (UI estilo roadmap con nodos colapsables). 
+roadmap.sh
+
+ Desde un nodo, entro a un chat socrático que no entrega código y me hace 5–10 preguntas escalonadas. 
+
+ Al aprobar el readiness_check, paso a un editor con huecos y tests por pasos.
+
+ Mi progreso persiste entre sesiones.
+
+ No hay scraping de LeetCode; si se usa un problema famoso, solo título/enlace; enunciado propio. 
+leetcode.com
+
+ Proyecto ejecuta en Replit con preview y guía de deploy.
