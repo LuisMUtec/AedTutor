@@ -8,9 +8,16 @@ import {
   type TutorSession,
   type InsertTutorSession,
   type CodeSubmission,
-  type InsertCodeSubmission
+  type InsertCodeSubmission,
+  users,
+  userProgress,
+  diagnosticResponses,
+  tutorSessions,
+  codeSubmissions
 } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -59,7 +66,9 @@ export class MemStorage implements IStorage {
     const user: User = { 
       ...insertUser, 
       id, 
-      createdAt: new Date() 
+      createdAt: new Date(),
+      level: insertUser.level || null,
+      diagnosticScore: insertUser.diagnosticScore || null
     };
     this.users.set(id, user);
     return user;
@@ -100,7 +109,9 @@ export class MemStorage implements IStorage {
       const progress: UserProgress = { 
         ...data, 
         id, 
-        lastAccessed: new Date() 
+        lastAccessed: new Date(),
+        progress: data.progress || null,
+        completed: data.completed || null
       };
       this.userProgress.set(id, progress);
       return progress;
@@ -137,7 +148,10 @@ export class MemStorage implements IStorage {
     const session: TutorSession = { 
       ...data, 
       id, 
-      lastUpdated: new Date() 
+      lastUpdated: new Date(),
+      completed: data.completed || null,
+      messages: data.messages || [],
+      stateProgress: data.stateProgress || {}
     };
     this.tutorSessions.set(id, session);
     return session;
@@ -161,7 +175,8 @@ export class MemStorage implements IStorage {
     const submission: CodeSubmission = { 
       ...data, 
       id, 
-      createdAt: new Date() 
+      createdAt: new Date(),
+      passed: data.passed || null
     };
     this.codeSubmissions.set(id, submission);
     return submission;
@@ -174,4 +189,116 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Database Storage Implementation
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async updateUser(id: string, data: Partial<User>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set(data)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
+  async getUserProgress(userId: string): Promise<UserProgress[]> {
+    return await db.select().from(userProgress).where(eq(userProgress.userId, userId));
+  }
+
+  async getTopicProgress(userId: string, topicId: string): Promise<UserProgress | undefined> {
+    const [progress] = await db.select().from(userProgress)
+      .where(eq(userProgress.userId, userId) && eq(userProgress.topicId, topicId));
+    return progress || undefined;
+  }
+
+  async upsertUserProgress(data: InsertUserProgress): Promise<UserProgress> {
+    const existing = await this.getTopicProgress(data.userId, data.topicId);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(userProgress)
+        .set({ ...data, lastAccessed: new Date() })
+        .where(eq(userProgress.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(userProgress)
+        .values(data)
+        .returning();
+      return created;
+    }
+  }
+
+  async createDiagnosticResponse(data: InsertDiagnosticResponse): Promise<DiagnosticResponse> {
+    const [response] = await db
+      .insert(diagnosticResponses)
+      .values(data)
+      .returning();
+    return response;
+  }
+
+  async getUserDiagnosticResponses(userId: string): Promise<DiagnosticResponse[]> {
+    return await db.select().from(diagnosticResponses).where(eq(diagnosticResponses.userId, userId));
+  }
+
+  async getTutorSession(id: string): Promise<TutorSession | undefined> {
+    const [session] = await db.select().from(tutorSessions).where(eq(tutorSessions.id, id));
+    return session || undefined;
+  }
+
+  async getTutorSessionByUserAndProblem(userId: string, topicId: string, problemId: string): Promise<TutorSession | undefined> {
+    const [session] = await db.select().from(tutorSessions)
+      .where(eq(tutorSessions.userId, userId) && eq(tutorSessions.topicId, topicId) && eq(tutorSessions.problemId, problemId));
+    return session || undefined;
+  }
+
+  async createTutorSession(data: InsertTutorSession): Promise<TutorSession> {
+    const [session] = await db
+      .insert(tutorSessions)
+      .values(data)
+      .returning();
+    return session;
+  }
+
+  async updateTutorSession(id: string, data: Partial<TutorSession>): Promise<TutorSession | undefined> {
+    const [session] = await db
+      .update(tutorSessions)
+      .set({ ...data, lastUpdated: new Date() })
+      .where(eq(tutorSessions.id, id))
+      .returning();
+    return session || undefined;
+  }
+
+  async createCodeSubmission(data: InsertCodeSubmission): Promise<CodeSubmission> {
+    const [submission] = await db
+      .insert(codeSubmissions)
+      .values(data)
+      .returning();
+    return submission;
+  }
+
+  async getCodeSubmissions(userId: string, problemId: string): Promise<CodeSubmission[]> {
+    return await db.select().from(codeSubmissions)
+      .where(eq(codeSubmissions.userId, userId) && eq(codeSubmissions.problemId, problemId));
+  }
+}
+
+export const storage = new DatabaseStorage();
